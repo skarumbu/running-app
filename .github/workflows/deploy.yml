@@ -6,7 +6,7 @@ on:
 
 jobs:
   build_and_deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest (26.04) breaks the Microsoft apt repo used below
     steps:
       - uses: actions/checkout@v4
 
