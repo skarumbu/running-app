@@ -1,5 +1,6 @@
 import { readJson, writeJson } from './durableStore';
 import { describeRequestError, errorFromResponse } from './apiErrors';
+import { trackException, toError } from './telemetry';
 import type { toRunFeelPayload } from '../components/RunFeelForm';
 import type { Waypoint } from '../hooks/useGPS';
 import type { MidRunNote } from './runTypes';
@@ -210,6 +211,8 @@ export function postRunWith(apiFetch: (url: string, options?: RequestInit) => Pr
       const run = await res.json();
       return { ok: true, runId: run.id };
     } catch (e) {
+      // Offline/DNS failures (TypeError) are expected; anything else is not.
+      if (!(e instanceof TypeError)) trackException(toError(e), { source: 'outbox.postRun' });
       return { ok: false, error: describeRequestError(e), needsSignIn: false, retryable: true };
     }
   };

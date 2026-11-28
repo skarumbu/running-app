@@ -25,6 +25,8 @@ jobs:
         env:
           CI: false
           REACT_APP_GOOGLE_CLIENT_ID: ${{ secrets.REACT_APP_GOOGLE_CLIENT_ID }}
+          REACT_APP_APPINSIGHTS_CONNECTION_STRING: ${{ secrets.REACT_APP_APPINSIGHTS_CONNECTION_STRING }}
+          REACT_APP_BUILD_SHA: ${{ github.sha }}
 
       - name: Deploy preview to Azure Static Web Apps
         id: deploy

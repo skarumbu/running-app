@@ -1,3 +1,5 @@
+import { trackException, toError } from './telemetry';
+
 /** Turns a non-ok API response into an Error carrying the server's message. */
 export async function errorFromResponse(res: Response): Promise<Error> {
   if (res.status === 401) {
@@ -7,8 +9,9 @@ export async function errorFromResponse(res: Response): Promise<Error> {
   try {
     const body = await res.json();
     if (body?.error) message = body.error;
-  } catch {
+  } catch (e) {
     // response wasn't JSON; keep the generic message above
+    trackException(toError(e), { source: 'apiErrors.errorFromResponse', status: res.status });
   }
   return new Error(message);
 }
