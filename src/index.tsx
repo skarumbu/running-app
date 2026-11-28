@@ -2,6 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { AuthProvider } from './AuthContext';
+import ErrorBoundary from './ErrorBoundary';
+import { installGlobalErrorHandlers } from './lib/globalErrorHandlers';
 import Layout from './Layout';
 import RunTab from './modules/run/RunTab';
 import RunsTab from './modules/runs/RunsTab';
@@ -15,9 +17,12 @@ function LegacyRunRedirect() {
   return <Navigate to={`/runs/${id}`} replace />;
 }
 
+installGlobalErrorHandlers();
+
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 root.render(
   <React.StrictMode>
+    <ErrorBoundary>
     <AuthProvider>
       <BrowserRouter>
         <Routes>
@@ -35,5 +40,6 @@ root.render(
         </Routes>
       </BrowserRouter>
     </AuthProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 );

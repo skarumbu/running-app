@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
+import { trackException, toError } from './telemetry';
 
 // On-device storage for things that must outlive the app: the run outbox and
 // the in-progress run checkpoint. On iOS this is @capacitor/preferences
@@ -18,7 +19,8 @@ export async function readJson<T>(key: string): Promise<T | null> {
   if (raw == null) return null;
   try {
     return JSON.parse(raw) as T;
-  } catch {
+  } catch (e) {
+    trackException(toError(e), { source: 'durableStore.readJson', key });
     return null;
   }
 }
