@@ -94,6 +94,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // A web silent refresh waits here for GIS to hand a credential to the callback.
   const pendingGisRef = useRef<((token: string) => void) | null>(null);
   const refreshRef = useRef<Promise<string | null> | null>(null);
+  // The plugin's native refresh()/signIn() dereference state that only
+  // initialize() sets up; calling them first crashes the app. Everything native
+  // awaits this one shared promise.
+  const nativeInitRef = useRef<Promise<void> | null>(null);
 
   const handleCredentialResponse = useCallback(async (response: { credential: string }) => {
     const token = response.credential;
@@ -131,6 +135,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const isNative = Capacitor.isNativePlatform();
 
+  const initNativeAuth = useCallback((): Promise<void> => {
+    if (!nativeInitRef.current) {
+      const p = GoogleAuth.initialize().then(() => undefined);
+      nativeInitRef.current = p;
+      // Allow a later attempt to retry after a failure.
+      p.catch(() => { if (nativeInitRef.current === p) nativeInitRef.current = null; });
+    }
+    return nativeInitRef.current;
+  }, []);
+
   /**
    * A fresh Google ID token without user interaction, or null.
    * Native: the plugin's refresh(), which renews through the Google Sign-In
@@ -145,6 +159,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (refreshRef.current) return refreshRef.current;
     const attempt = (async (): Promise<string | null> => {
       if (isNative) {
+        // Never call refresh()/signIn() before initialize() has finished.
+        await withTimeout(initNativeAuth(), REFRESH_TIMEOUT_MS, 'google init timed out');
         try {
           const auth = await withTimeout(GoogleAuth.refresh(), REFRESH_TIMEOUT_MS, 'refresh timed out');
           if (auth.idToken) return auth.idToken;
@@ -187,7 +203,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     refreshRef.current = attempt;
     return attempt;
-  }, [isNative, handleCredentialResponse]);
+  }, [isNative, handleCredentialResponse, initNativeAuth]);
 
   // Restore session on load. After a native relaunch an expired token is
   // renewed silently instead of dropping the user at the sign-in screen.
@@ -239,12 +255,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isNative) return;
-    GoogleAuth.initialize().catch((e: any) => {
+    initNativeAuth().catch((e: any) => {
       const message = `Google Sign-In failed to initialize: ${e?.message ?? e}`;
       setNativeSignInError(message);
       trackException(e instanceof Error ? e : new Error(message), { stage: 'initialize' });
     });
-  }, [isNative]);
+  }, [isNative, initNativeAuth]);
 
   const signInNative = useCallback(() => {
     setNativeSignInError(null);
